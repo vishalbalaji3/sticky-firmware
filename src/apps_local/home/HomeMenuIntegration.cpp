@@ -39,7 +39,7 @@ const char* label(Id id, bool plugins) {
     case Id::Transfer:
       return tr(STR_FILE_TRANSFER);
     case Id::Services:
-      return plugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER);
+      return plugins ? tr(STR_PLUGINS) : tr(STR_HOME_LIBRARY);
     case Id::Count:
     case Id::Shortcut0:
     case Id::Shortcut1:
@@ -68,7 +68,7 @@ homeui::Icon icon(Id id) {
     case Id::Transfer:
       return homeui::Icon::Transfer;
     case Id::Services:
-      return homeui::Icon::Plugins;
+      return homeui::Icon::Files;  // the Library
     case Id::Count:
     case Id::Shortcut0:
     case Id::Shortcut1:

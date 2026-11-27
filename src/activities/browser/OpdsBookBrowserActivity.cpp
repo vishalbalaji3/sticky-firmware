@@ -46,8 +46,8 @@ OpdsBookBrowserActivity::OpdsBookBrowserActivity(GfxRenderer& renderer, MappedIn
 void OpdsBookBrowserActivity::onEnter() {
   CatalogActivity::onEnter();
   loadDownloads();
-  // Free space is added once a feed loads: the first card query can take seconds.
-  title = server.name.empty() ? tr(STR_OPDS_BROWSER) : server.name;
+  // Open from the saved feed when there is one: joining Wi-Fi costs ~5 s. Refresh goes online.
+  if (browseOffline()) return;
   state = State::CHECK_WIFI;
   statusMessage = tr(STR_CHECKING_WIFI);
   checkAndConnectWifi();
@@ -63,6 +63,11 @@ void OpdsBookBrowserActivity::onExit() {
 void OpdsBookBrowserActivity::activateIndex(const int index) {
   if (index < 0 || index >= listCount()) return;
   app.clearTapFlash();
+  if (index == 0) {
+    // Refresh: fetch live (rewriting the saved copy), joining Wi-Fi first if needed.
+    wifiConnected() ? startBrowse() : launchWifiSelection();
+    return;
+  }
   const auto& entry = entries[index];
   entry.type == OpdsEntryType::BOOK ? downloadBook(entry) : navigateToEntry(entry);
 }
@@ -108,14 +113,13 @@ void OpdsBookBrowserActivity::onRowLongPress(const int index) {
       if (downloads.size() != before) saveDownloads();
       rebuildRowItems();
     }
-    refreshTitle();  // takes the render lock itself
     closeRouting();
     requestUpdate();
   });
 }
 
 void OpdsBookBrowserActivity::buildScreen(UiScreen& screen) {
-  screenHeader(screen, title.c_str());
+  screenHeader(screen, server.name.empty() ? tr(STR_OPDS_BROWSER) : server.name.c_str());
   if (!buildStatusScreen(screen, /*boldError=*/false, /*showDownloadTotal=*/true)) buildBrowsingScreen(screen);
 }
 
@@ -142,7 +146,7 @@ void OpdsBookBrowserActivity::drawFooter() {
       // Feeds open; books and the pager rows fetch, matching the plugin catalog.
       const char* confirmLabel = tr(STR_OPEN);
       if (!entries.empty()) {
-        const bool onPager = (prevRowPresent && nav.selected == 0) ||
+        const bool onPager = nav.selected == 0 || (prevRowPresent && nav.selected == 1) ||
                              (nextRowPresent && nav.selected == static_cast<int>(entries.size()) - 1);
         if (onPager || (entries[nav.selected].type == OpdsEntryType::BOOK && onDevice[nav.selected].empty()))
           confirmLabel = tr(STR_FETCH);
@@ -155,7 +159,7 @@ void OpdsBookBrowserActivity::drawFooter() {
       labels = mappedInput.mapLabels(tr(STR_CANCEL), "", "", "");
       break;
     case State::ERROR:
-      labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_RETRY), "", "");
+      labels = mappedInput.mapLabels(tr(STR_BACK), cardFull ? tr(STR_OK_BUTTON) : tr(STR_RETRY), "", "");
       break;
     default:
       labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
@@ -195,6 +199,10 @@ void OpdsBookBrowserActivity::fetchFeed(const std::string& path) {
     if (fetched && *parser && copying) Storage.replaceFile(tmp.c_str(), cached.c_str());
     if (Storage.exists(tmp.c_str())) Storage.remove(tmp.c_str());
   }
+  if (!fetched && !wifiConnected() && !Storage.exists(cached.c_str())) {
+    launchWifiSelection();  // a page never saved: go online for it (success fetches currentPath)
+    return;
+  }
   if (!fetched) {
     parser.emplace();
     // No network: show the last copy of this feed, so on-device books stay reachable.
@@ -204,8 +212,6 @@ void OpdsBookBrowserActivity::fetchFeed(const std::string& path) {
     }
     parser->flush();
   }
-  offline = !fetched;
-  refreshTitle();
 
   if (!*parser) {
     fail(StrId::STR_PARSE_FEED_FAILED);
@@ -229,6 +235,8 @@ void OpdsBookBrowserActivity::fetchFeed(const std::string& path) {
   if (nextRowPresent) {
     entries.push_back(OpdsEntry{OpdsEntryType::NAVIGATION, tr(STR_NEXT_PAGE), "", nextUrl, ""});
   }
+  // The list opens from the saved feed, which may miss new uploads; the top row fetches the live one.
+  entries.insert(entries.begin(), OpdsEntry{OpdsEntryType::NAVIGATION, tr(STR_REFRESH), "", "", ""});
   if (feedTruncated) {
     LOG_INF("OPDS", "Feed truncated to fit memory");
   }
@@ -325,25 +333,6 @@ bool OpdsBookBrowserActivity::browseOffline() {
   return true;
 }
 
-void OpdsBookBrowserActivity::refreshTitle() {
-  // Offline replaces the server name: the header is too narrow for both.
-  std::string next = offline ? tr(STR_OFFLINE) : server.name.empty() ? tr(STR_OPDS_BROWSER) : server.name;
-  uint64_t bytes = 0;
-  if (Storage.freeBytes(bytes)) {
-    char size[24];
-    if (bytes >= 1000ull * 1000 * 1000)
-      snprintf(size, sizeof(size), "%.1f GB", bytes / 1e9);
-    else
-      snprintf(size, sizeof(size), "%u MB", static_cast<unsigned>(bytes / (1000 * 1000)));
-    char free[48];
-    snprintf(free, sizeof(free), tr(STR_FREE_SPACE), size);
-    next += " · ";
-    next += free;
-  }
-  RenderLock lock(*this);
-  title = std::move(next);
-}
-
 void OpdsBookBrowserActivity::releaseEntries() {
   // The app's interaction table holds row indices (and hit rects) for the old
   // entries; stop routing touches against it until the next render.
@@ -375,6 +364,7 @@ void OpdsBookBrowserActivity::onBackButton() {
 }
 
 void OpdsBookBrowserActivity::startBrowse() {
+  cardFull = false;
   nav.reset();
   beginLoading();
   fetchFeed(currentPath);
@@ -445,9 +435,17 @@ void OpdsBookBrowserActivity::downloadBook(const OpdsEntry& book) {
       downloads.emplace_back(bookId, filename);
       saveDownloads();
     }
-    refreshTitle();
     clearBookCache(filename);
     library::markLibraryIndexDirty();
+  }
+  // Space is only checked once a write fails: the card's free-space query can take seconds.
+  uint64_t free = 0;
+  if (result == HttpDownloader::FILE_ERROR && Storage.freeBytes(free) && free < downloadTotal + 1024 * 1024) {
+    cardFull = true;
+    state = State::ERROR;
+    errorMessage = tr(STR_CARD_FULL);
+    requestUpdate();
+    return;
   }
   finishDownload(result);
 }

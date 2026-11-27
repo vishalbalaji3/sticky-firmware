@@ -35,13 +35,11 @@ class OpdsBookBrowserActivity final : public CatalogActivity {
   std::vector<std::pair<std::string, std::string>> downloads;
   void loadDownloads();
   void saveDownloads() const;
-  // The last copy of each fetched feed, read when the Sticky is offline.
-  bool offline = false;
+  // The last copy of each fetched feed. The browser opens from it; the top Refresh row goes online.
   std::string cachePath(const std::string& url) const;
   bool browseOffline() override;
-  // Header: server name, free card space, and Offline. Built on the main loop.
-  std::string title;
-  void refreshTitle();
+  // A download failed for lack of card space; the error screen says so and OK returns to the list.
+  bool cardFull = false;
   std::vector<std::string> navigationHistory;
   std::string currentPath;
   std::string openAfterDownload;
