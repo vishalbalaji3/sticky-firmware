@@ -71,3 +71,18 @@ technical terms when clearest. Code comments must be short and useful after merg
 For every logical change that can affect shipped firmware or its build—including C/C++, build configuration, partitions, code-generation sources, translations, and release scripts—the main agent must complete [firmware-handoff](.agents/skills/firmware-handoff/SKILL.md) before declaring the work ready or making an approved local commit. That skill owns the required checks, four independent reviews, bounded follow-up, and explicit human acceptance of behavior, architecture, and maintenance ownership.
 
 Read-only inquiries, audits, and reviewers do not run implementation handoff. Pure tests, diagnostics, documentation, and host-only Python scripts use a lighter review unless they alter firmware output or its build. Hardware testing remains the human's responsibility and is required before a PR is opened.
+
+## Ship
+
+For the Sticky fork on `sticky-os`:
+
+- **Integrate:** commit and push straight to `sticky-os`. There are no PRs, and no CI runs on this branch.
+- **Checks:** `./bin/clang-format-fix -g`, then `~/.platformio/penv/bin/pio run -e sticky`. The pipx `pio` on PATH
+  is broken. Run host tests (`pio run -t unit-tests`) when the changed code has them.
+- **Ship:** flash from the MacBook, the only machine with the Sticky on USB:
+  `~/.platformio/penv/bin/pio run -e sticky -t upload --upload-port /dev/cu.usbmodem*`.
+- **Verify:** drive the device with `.venv/bin/python tools_local/device/drive.py --view --port <port> serve <fifo>`,
+  then send `tap`, `long`, `btn`, `shot`, `ls` and `cat` into the FIFO. Look at the changed screen and its log lines.
+  Opening the port can reboot the device, and it sleeps after 5 minutes idle.
+- **Needs the user:** flashing when working on the Dell (hand off to the MacBook), holding a physical button
+  (`drive.py` can only tap), and states the desk setup cannot reach, such as a full card.
