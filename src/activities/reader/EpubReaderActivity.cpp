@@ -1371,6 +1371,12 @@ bool EpubReaderActivity::autoPullOnOpen() {
   if (joinSavedWifi(autosync::kJoinTimeoutMs)) {
     launchKOReaderSync(/*automatic=*/true);
     if (leavingForSync) return true;  // otherwise saving progress failed and the reader stays
+  } else if (savedWifiNeedsSignin()) {
+    {
+      RenderLock lock(*this);
+      GUI.drawPopup(renderer, tr(STR_WIFI_SIGNIN_NEEDED));
+    }
+    delay(2000);  // long enough to read before the page paints over it
   }
   stopWifi();
   autosync::record(bookPath, false);

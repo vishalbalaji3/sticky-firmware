@@ -25,6 +25,7 @@
 #include "fontIds.h"
 #include "network/CaptiveSignin.h"
 #include "util/PluginEvents.h"
+#include "util/QrUtils.h"
 
 namespace fui = freeink::ui;
 
@@ -871,16 +872,35 @@ void WifiSelectionActivity::loop() {
     return;
   }
 
-  if (state == WifiSelectionState::CAPTIVE_SIGNIN) {
-    if (mappedInput.wasPressed(MappedInputManager::Button::Confirm)) {
-      // The hotspot doesn't touch the Sticky's own traffic, so check before tearing it down.
-      if (captivesignin::behindPortal()) {
-        signinStillBlocked = true;
+  if (state == WifiSelectionState::PORTAL_CHECK) {
+    captivesignin::Net net;
+    if (captivesignin::checkResult(net)) {
+      // Unknown counts too: a portal that blocks DNS before sign-in answers neither probe.
+      // No watcher means no automatic finish, so then the join just completes.
+      if (net != captivesignin::Net::Online && captivesignin::start(signinSsid, signinPassword) &&
+          captivesignin::beginCheck(/*untilOnline=*/true)) {
+        signinStillBlocked = false;
+        state = WifiSelectionState::CAPTIVE_SIGNIN;
         requestUpdate();
         return;
       }
       captivesignin::stop();
       completeConnection();
+    } else if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+      captivesignin::stop();
+      completeConnection();
+    }
+    return;
+  }
+
+  if (state == WifiSelectionState::CAPTIVE_SIGNIN) {
+    captivesignin::Net net;
+    if (captivesignin::checkResult(net)) {  // only reported once the Sticky is online
+      captivesignin::stop();
+      completeConnection();
+    } else if (mappedInput.wasPressed(MappedInputManager::Button::Confirm)) {
+      signinStillBlocked = true;  // the background check finishes by itself once signed in
+      requestUpdate();
     } else if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
       captivesignin::stop();
       completeConnection();
@@ -1090,6 +1110,9 @@ void WifiSelectionActivity::render(RenderLock&&) {
     case WifiSelectionState::CONNECTION_FAILED:
       renderConnectionFailed(&screen, &metrics);
       break;
+    case WifiSelectionState::PORTAL_CHECK:
+      renderConnecting(&screen, &metrics);
+      break;
     case WifiSelectionState::CAPTIVE_SIGNIN:
       renderSignin(&screen, &metrics);
       break;
@@ -1101,9 +1124,8 @@ void WifiSelectionActivity::render(RenderLock&&) {
 void WifiSelectionActivity::completeConnection() {
   if (!portalChecked) {
     portalChecked = true;
-    if (captivesignin::behindPortal() && captivesignin::start(signinSsid, signinPassword)) {
-      signinStillBlocked = false;
-      state = WifiSelectionState::CAPTIVE_SIGNIN;
+    if (captivesignin::beginCheck(/*untilOnline=*/false)) {
+      state = WifiSelectionState::PORTAL_CHECK;
       requestUpdate();
       return;
     }
@@ -1589,19 +1611,24 @@ void WifiSelectionActivity::renderSignin(const Rect* screen, const ThemeMetrics*
   const int x = screen->x + metrics->contentSidePadding;
   const int w = screen->width - metrics->contentSidePadding * 2;
   const int lineH = renderer.getLineHeight(UI_10_FONT_ID);
-  int y = screen->y + screen->height / 4;
+  int y = screen->y + lineH * 2;
 
   UITheme::drawCenteredText(renderer, *screen, UI_12_FONT_ID, y, tr(STR_WIFI_SIGNIN_TITLE), true, EpdFontFamily::BOLD);
   y += lineH * 2;
   UITheme::drawCenteredWrappedText(renderer, Rect{x, y, w, lineH * 3}, UI_10_FONT_ID, tr(STR_WIFI_SIGNIN_STEP), 3);
   y += lineH * 4;
+  // The password alphabet and SSID hold none of the characters WIFI: QR codes must escape.
+  const int qr = std::min(w, screen->y + screen->height - y - lineH * 9);
+  QrUtils::drawQrCode(renderer, Rect{screen->x + (screen->width - qr) / 2, y, qr, qr},
+                      std::string("WIFI:T:WPA;S:") + signinSsid + ";P:" + signinPassword + ";;");
+  y += qr + lineH;
   const std::string net = std::string(tr(STR_NETWORK_PREFIX)) + signinSsid;
-  UITheme::drawCenteredText(renderer, *screen, UI_12_FONT_ID, y, net.c_str(), true, EpdFontFamily::BOLD);
-  y += lineH * 2;
+  UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, y, net.c_str());
+  y += lineH * 3 / 2;
   const std::string pass = std::string(tr(STR_WIFI_SIGNIN_PASSWORD)) + signinPassword;
-  UITheme::drawCenteredText(renderer, *screen, UI_12_FONT_ID, y, pass.c_str(), true, EpdFontFamily::BOLD);
+  UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, y, pass.c_str());
   if (signinStillBlocked) {
-    y += lineH * 3;
+    y += lineH * 2;
     UITheme::drawCenteredWrappedText(renderer, Rect{x, y, w, lineH * 2}, UI_10_FONT_ID, tr(STR_WIFI_SIGNIN_NOT_YET), 2);
   }
 

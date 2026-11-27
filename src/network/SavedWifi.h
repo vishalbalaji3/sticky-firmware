@@ -9,8 +9,11 @@
 // credentials from the card.
 bool hasSavedWifi();
 // One quick scan, then the saved networks in range, strongest first, until
-// one connects or timeoutMs runs out. Returns true when connected.
+// one connects or timeoutMs runs out. Returns true when connected. A network
+// behind a sign-in page counts as not connected (see savedWifiNeedsSignin()).
 bool joinSavedWifi(unsigned long timeoutMs);
+// The last joinSavedWifi() reached a network that wants its sign-in page.
+bool savedWifiNeedsSignin();
 // Already connected, or hasSavedWifi() and joinSavedWifi().
 bool connectSavedWifi(unsigned long timeoutMs);
 // Turns the radio fully off, to save battery. No-op when already off.

@@ -39,6 +39,7 @@ enum class WifiSelectionState {
   SAVE_PROMPT,        // Asking user if they want to save the password
   CONNECTION_FAILED,  // Connection failed
   FORGET_PROMPT,      // Asking user if they want to forget the network
+  PORTAL_CHECK,       // Joined; checking in the background for a sign-in page
   CAPTIVE_SIGNIN      // Sharing the link to a phone so it can pass the network's sign-in page
 };
 

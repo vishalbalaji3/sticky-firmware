@@ -6,6 +6,7 @@
 
 #include <cstring>
 
+#include "CaptiveSignin.h"
 #include "WifiCredentialStore.h"
 
 namespace {
@@ -46,8 +47,15 @@ bool hasSavedWifi() {
   return WIFI_STORE.getCredentialCount() > 0;
 }
 
+namespace {
+bool needsSignin = false;
+}  // namespace
+
+bool savedWifiNeedsSignin() { return needsSignin; }
+
 bool joinSavedWifi(const unsigned long timeoutMs) {
   if (WiFi.status() == WL_CONNECTED) return true;
+  needsSignin = false;
   const unsigned long start = millis();
   WiFi.mode(WIFI_STA);
   const std::vector<Candidate> candidates = scanSaved();
@@ -65,10 +73,17 @@ bool joinSavedWifi(const unsigned long timeoutMs) {
     const unsigned long attemptStart = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - attemptStart < attemptMs) delay(100);
     if (WiFi.status() == WL_CONNECTED) {
+      // Unknown stays a join: a flaky first probe must not cost a sync that would have worked.
+      if (captivesignin::check() == captivesignin::Net::Portal) {
+        LOG_DBG("WIFI", "Background join: %s needs sign-in", cred->ssid.c_str());
+        needsSignin = true;  // a weaker saved network may still be open, so keep trying
+        continue;
+      }
       trustedtime::startSync();  // snap the clock floor while the network is up
       return true;
     }
   }
+  if (needsSignin) WiFi.disconnect(false);  // don't leave a later caller reusing the portal link
   return false;
 }
 
