@@ -241,16 +241,19 @@ void KOReaderSyncActivity::performSync() {
   }
 
   if (result == KOReaderSyncClient::NOT_FOUND) {
-#ifndef FREEINK_DEVICE_STICKY
+    remoteProgress.revision = 0;
+#ifdef FREEINK_DEVICE_STICKY
+    // render() draws nothing for an automatic sync, so the upload prompt would leave the reader stuck behind its popup.
+    if (automatic) {
+#else
     if (smartSyncEnabled() || automatic) {
+#endif
       LOG_DBG("KOSync", "Smart sync: no remote progress found for known document hashes; uploading local %.6f",
               localProgress.percentage);
       performUpload();
       return;
     }
 
-#endif
-    remoteProgress.revision = 0;
     // No remote progress - offer to upload
     {
       RenderLock lock(*this);

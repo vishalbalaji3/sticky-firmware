@@ -33,4 +33,10 @@ KOReaderProgress buildUploadProgress(const std::string& documentHash, const Save
 // only when reconciliation permits it, and turns WiFi off again if it joined.
 bool pushProgress(const std::shared_ptr<Epub>& epub, const CrossPointPosition& position);
 
+#ifdef FREEINK_DEVICE_STICKY
+// Blocking, on a joined network: true when the server holds exactly this book's synced position,
+// so the open pull has nothing to do.
+bool remoteMatches(const Epub& epub);
+#endif
+
 }  // namespace autosync

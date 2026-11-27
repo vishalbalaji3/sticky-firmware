@@ -1369,6 +1369,20 @@ bool EpubReaderActivity::autoPullOnOpen() {
     GUI.drawPopup(renderer, tr(STR_SYNCING_READING_PROGRESS));
   }
   if (joinSavedWifi(autosync::kJoinTimeoutMs)) {
+#ifdef FREEINK_DEVICE_STICKY
+    // The usual open: already in step, so skip the sync screen's book reload and full-refresh repaint.
+    bool inStep;
+    {
+      RenderLock lock(*this);  // the hash and sync state are read from the card
+      inStep = !KOREADER_STORE.getSyncClippings() && autosync::remoteMatches(*epub);
+    }
+    if (inStep) {
+      stopWifi();
+      autosync::record(bookPath, true);
+      requestUpdate();  // paint the page over the popup
+      return false;
+    }
+#endif
     launchKOReaderSync(/*automatic=*/true);
     if (leavingForSync) return true;  // otherwise saving progress failed and the reader stays
   } else if (savedWifiNeedsSignin()) {

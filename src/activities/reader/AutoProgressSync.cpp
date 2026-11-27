@@ -161,4 +161,20 @@ bool pushProgress(const std::shared_ptr<Epub>& epub, const CrossPointPosition& p
   return ok;
 }
 
+#ifdef FREEINK_DEVICE_STICKY
+bool remoteMatches(const Epub& epub) {
+  const std::string& path = epub.getPath();
+  const std::string hash = KOREADER_STORE.getMatchMethod() == DocumentMatchMethod::FILENAME
+                               ? KOReaderDocumentId::calculateFromFilename(path)
+                               : KOReaderDocumentId::calculate(path);
+  if (hash.empty()) return false;
+  WiFi.setSleep(false);
+  WifiPowerSaveGuard psGuard;
+  KOReaderProgress remote{};
+  if (KOReaderSyncClient::getProgress(hash, remote) != KOReaderSyncClient::OK) return false;
+  return readingsync::reconcile(EpubReaderUtils::loadSyncState(epub), syncScope(hash), remote.revision) ==
+         readingsync::Decision::Keep;
+}
+#endif
+
 }  // namespace autosync
