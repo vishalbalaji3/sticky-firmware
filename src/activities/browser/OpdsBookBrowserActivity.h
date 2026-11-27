@@ -25,7 +25,23 @@ class OpdsBookBrowserActivity final : public CatalogActivity {
   // so buildBrowsingScreen() reuses it on every repaint instead of rebuilding
   // a ListItem vector per render.
   std::vector<freeink::ui::ListItem> rowItems;
+  // Per entry: where the book sits on the card, or empty when it is not there.
+  std::vector<std::string> onDevice;
   void rebuildRowItems();
+  std::string localPath(const OpdsEntry& book) const;
+  std::string devicePath(const OpdsEntry& book) const;
+  // Feed id -> card path of each book this browser downloaded, so marks survive
+  // download-folder and filename-format changes. Mirrored in DOWNLOADS_PATH.
+  std::vector<std::pair<std::string, std::string>> downloads;
+  void loadDownloads();
+  void saveDownloads() const;
+  // The last copy of each fetched feed, read when the Sticky is offline.
+  bool offline = false;
+  std::string cachePath(const std::string& url) const;
+  bool browseOffline() override;
+  // Header: server name, free card space, and Offline. Built on the main loop.
+  std::string title;
+  void refreshTitle();
   std::vector<std::string> navigationHistory;
   std::string currentPath;
   std::string openAfterDownload;
@@ -39,6 +55,9 @@ class OpdsBookBrowserActivity final : public CatalogActivity {
   int listCount() const override { return state == State::BROWSING ? static_cast<int>(entries.size()) : 0; }
   bool hasSearch() const override { return !searchTemplate.empty(); }
   void activateIndex(int index) override;
+  // Long-press (touch) or hold Confirm on an on-device book offers to delete it.
+  void onRowLongPress(int index) override;
+  bool handleButtons() override;
   void buildScreen(UiScreen& screen) override;
   void drawFooter() override;
   void buildBrowsingScreen(UiScreen& screen);

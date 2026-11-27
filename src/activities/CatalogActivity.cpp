@@ -65,10 +65,11 @@ void CatalogActivity::launchWifiSelection() {
   state = State::WIFI_SELECTION;
   requestUpdate();
   startActivityForResult(std::move(wifi), [this](const ActivityResult& result) {
-    if (result.isCancelled)
-      fail(StrId::STR_WIFI_CONN_FAILED);
-    else
+    if (result.isCancelled) {
+      if (!browseOffline()) fail(StrId::STR_WIFI_CONN_FAILED);
+    } else {
       startBrowse();
+    }
   });
 }
 
