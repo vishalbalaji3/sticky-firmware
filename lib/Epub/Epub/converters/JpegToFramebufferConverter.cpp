@@ -6,6 +6,7 @@
 #include <JPEGDEC.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <ProgressiveJpeg.h>
 
 #include <algorithm>
 #include <cstdlib>
@@ -440,8 +441,18 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
   const int visibleHeight = srcHeight - 2 * static_cast<int>(srcHeight * cropY / 2);
 
   bool isProgressive = jpeg->getJPEGType() == JPEG_MODE_PROGRESSIVE;
+  ProgressiveJpeg::Pixels fullPixels;
   if (isProgressive) {
-    LOG_INF("JPG", "Progressive JPEG detected - decoding DC coefficients only (lower quality)");
+    HalFile file;
+    int fullWidth = 0, fullHeight = 0;
+    if (Storage.openFileForRead("JPG", imagePath, file))
+      fullPixels = ProgressiveJpeg::decodeGray(file, srcWidth, srcHeight, fullWidth, fullHeight);
+    if (fullWidth != srcWidth || fullHeight != srcHeight) fullPixels.reset();
+    if (fullPixels) {
+      isProgressive = false;  // full detail: scale like a baseline image
+    } else {
+      LOG_INF("JPG", "Progressive JPEG detected - decoding DC coefficients only (lower quality)");
+    }
   }
 
   // Calculate overall target scale
@@ -473,6 +484,9 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
   if (isProgressive) {
     jpegScaleOption = JPEG_SCALE_EIGHTH;
     jpegScaleDenom = 8;
+  } else if (fullPixels) {
+    jpegScaleOption = 0;
+    jpegScaleDenom = 1;
   } else {
     jpegScaleDenom = chooseJpegScale(targetScale, jpegScaleOption);
   }
@@ -518,7 +532,24 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
 
   unsigned long decodeStart = millis();
   ctx.lastYieldMs = decodeStart;
-  rc = jpeg->decode(0, 0, jpegScaleOption);
+  if (fullPixels) {
+    // Same strips JPEGDEC would deliver for one full-width MCU row.
+    for (int y = 0; y < srcHeight; y += 16) {
+      JPEGDRAW strip{};
+      strip.y = y;
+      strip.iWidth = strip.iWidthUsed = srcWidth;
+      strip.iHeight = std::min(16, srcHeight - y);
+      strip.iBpp = 8;
+      strip.pPixels = reinterpret_cast<uint16_t*>(fullPixels.get() + y * srcWidth);
+      strip.pUser = &ctx;
+      if (!jpegDrawCallback(&strip)) {
+        rc = 0;
+        break;
+      }
+    }
+  } else {
+    rc = jpeg->decode(0, 0, jpegScaleOption);
+  }
   unsigned long decodeTime = millis() - decodeStart;
 
   if (rc != 1) {

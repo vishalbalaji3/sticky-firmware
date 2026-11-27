@@ -11,8 +11,10 @@ mkdir -p "$BUILD_DIR"
  ../../src/apps_local/reading/ReadingStatsCore.cpp -o "$BUILD_DIR/test_core"
 "$BUILD_DIR/test_core" "$BUILD_DIR"
 
-"${CXX:-c++}" -std=c++20 -O2 -Wall -Wextra -Werror -Istubs -I../../lib/I18n -I../../lib/Epub -I../../lib/Memory -I../../lib/zstd/src \
+"${CXX:-c++}" -std=c++20 -O2 -Istubs -c ../../lib/JpegToBmpConverter/ProgressiveJpeg.cpp -o "$BUILD_DIR/ProgressiveJpeg.o"
+"${CXX:-c++}" -std=c++20 -O2 -Wall -Wextra -Werror -Istubs -I../../lib/I18n -I../../lib/Epub -I../../lib/Memory -I../../lib/zstd/src -I../../lib/JpegToBmpConverter \
  test_import.cpp ../../src/apps_local/notes/NotesCore.cpp ../../src/apps_local/notes/NotesLibrary.cpp ../../src/apps_local/flashcards/FlashImport.cpp ../../src/apps_local/flashcards/FlashMedia.cpp ../../src/apps_local/flashcards/FlashText.cpp ../../lib/Epub/Epub/htmlEntities.cpp \
+ ../../src/apps_local/flashcards/FlashJpegDetail.cpp "$BUILD_DIR/ProgressiveJpeg.o" \
  ../../src/apps_local/flashcards/AnkiSqlite.cpp ../../src/apps_local/study/StudyImages.cpp ../../src/apps_local/study/StudyDeck.cpp ../../src/apps_local/study/StudyFsrs.cpp \
  ../../src/apps_local/tools/ToolState.cpp ../../src/apps_local/tools/ToolStore.cpp \
  ../../src/apps_local/quest/QuestCore.cpp ../../src/apps_local/quest/QuestStore.cpp \

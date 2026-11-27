@@ -61,6 +61,7 @@ class HalFile : public Print {
     return true;
   }
   bool seek64(uint64_t n) { return seekSet(size_t(n)); }
+  bool seekCur(int64_t n) { return n >= -int64_t(cursor) && seekSet(size_t(int64_t(cursor) + n)); }
   int available() { return *this ? int(size() - cursor) : 0; }
   size_t position() { return cursor; }
   int read(void* out, size_t n) {

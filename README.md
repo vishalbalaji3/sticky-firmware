@@ -272,6 +272,8 @@ cache. This cache directory exists at `.crosspoint` on the SD card. The structur
 
 Removing `/.crosspoint` clears all cached metadata and forces a full regeneration on next open. Book deletes, overwrites, and moves done through the firmware or web UI clear or re-key matching caches; manual SD-card edits may leave stale cache directories behind.
 
+Newly rendered progressive JPEG artwork is sharper on devices with sufficient PSRAM. Existing artwork caches keep their previous quality until regenerated. Keep `/.crosspoint` intact to preserve reading progress and settings.
+
 For more details on the internal file structures, see the [file formats document](./docs/file-formats.md).
 
 ---

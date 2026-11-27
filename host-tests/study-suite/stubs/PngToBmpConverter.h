@@ -4,6 +4,9 @@
 // isolates media indexing, top-down rows and zero-is-black palette handling.
 class PngToBmpConverter {
  public:
+  static bool pngFileToGrayBmpStreamNative(HalFile& in, Print& out) {
+    return pngFileTo1BitBmpStreamFitWithin(in, out, 2, 2);
+  }
   static bool pngFileTo1BitBmpStreamFitWithin(HalFile&, Print& out, int, int) {
     uint8_t b[70]{};
     b[0] = 'B';
