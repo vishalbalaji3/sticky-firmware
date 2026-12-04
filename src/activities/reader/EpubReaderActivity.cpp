@@ -1385,10 +1385,11 @@ bool EpubReaderActivity::autoPullOnOpen() {
 #endif
     launchKOReaderSync(/*automatic=*/true);
     if (leavingForSync) return true;  // otherwise saving progress failed and the reader stays
-  } else if (savedWifiNeedsSignin()) {
+  } else {
+    // A failed join must say so: otherwise the page just appears and looks synced.
     {
       RenderLock lock(*this);
-      GUI.drawPopup(renderer, tr(STR_WIFI_SIGNIN_NEEDED));
+      GUI.drawPopup(renderer, savedWifiNeedsSignin() ? tr(STR_WIFI_SIGNIN_NEEDED) : tr(STR_WIFI_OFFLINE_NOT_SYNCED));
     }
     delay(2000);  // long enough to read before the page paints over it
   }

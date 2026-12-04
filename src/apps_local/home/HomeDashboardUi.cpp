@@ -24,6 +24,7 @@
 #include "../ui/ToyboxFonts.h"
 #include "CoverSceneCache.h"
 #include "HomeMenuIntegration.h"
+#include "network/SavedWifi.h"
 
 namespace fui = freeink::ui;
 
@@ -113,6 +114,7 @@ bool HomeDashboardUi::draw(const RecentBook* book, bool librarySlot, bool plugin
   model.battery = status.status.battery.percent;
   model.charging = status.status.battery.charging;
   model.showPercent = status.status.battery.label != nullptr;
+  model.noWifi = savedWifiUnreachable();
 
   if (model.style == homeui::Style::Boox && book) {
     std::snprintf(model.title, sizeof(model.title), "%s", book->title.c_str());
@@ -204,7 +206,7 @@ bool HomeDashboardUi::canRepaintSelection(int selected) {
   status.status.battery.label = nullptr;
   GUI.applyHeaderStatus(renderer, status);
   return model.battery == status.status.battery.percent && model.charging == status.status.battery.charging &&
-         model.showPercent == (status.status.battery.label != nullptr);
+         model.showPercent == (status.status.battery.label != nullptr) && model.noWifi == savedWifiUnreachable();
 }
 
 bool HomeDashboardUi::repaintSelection(int selected) {

@@ -324,6 +324,9 @@ void drawBoox(fui::DrawTarget& target, const Model& model, const Layout& g) {
     text(target, fui::makeRect(battery.x - 64, top, 58, 44), value, kSmall, 1, fui::Color::White,
          fui::TextAlign::Right);
   }
+  if (model.noWifi)
+    text(target, fui::makeRect(battery.x - 150, top, 80, 44), I18N.get(StrId::STR_NO_WIFI), kSmall, 1,
+         fui::Color::White, fui::TextAlign::Right);
   const int selected = model.selected - (model.hasBook ? 1 : 0);
   icon(target, g.settingsButton.inset({8, 8, 8, 8}), Icon::Gear, true);
   if (model.hasBook) {
@@ -376,8 +379,9 @@ void draw(fui::DrawTarget& target, const Model& model, const Layout& geometry) {
     target.line({int16_t(x + 7), int16_t(y + 9)}, {int16_t(x + 2), int16_t(y + 20)}, 2, black);
   }
   const int third = geometry.header.width / 3;
-  text(target, fui::makeRect(geometry.card.x + 8, headerY + 4, third - 16, 64), model.date, kBody, 1,
-       fui::Color::White);
+  // No room between the clock and the battery in portrait, so the warning takes the date's place.
+  text(target, fui::makeRect(geometry.card.x + 8, headerY + 4, third - 16, 64),
+       model.noWifi ? I18N.get(StrId::STR_NO_WIFI) : model.date, kBody, 1, fui::Color::White);
   text(target, fui::makeRect(third, headerY + 4, third, 64), model.time[0] ? model.time : "--:--", kBody, 1,
        fui::Color::White, fui::TextAlign::Center);
   if (model.showPercent) {

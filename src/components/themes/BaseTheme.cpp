@@ -28,6 +28,7 @@
 #include "components/icons/cover.h"
 #include "components/icons/headerIcons.h"
 #include "fontIds.h"
+#include "network/SavedWifi.h"
 
 freeink::ui::BitmapRef BaseTheme::checkboxIcon(const bool checked) {
   return freeink::ui::bitmapFromIcon(checked ? icon_checkbox_on_32 : icon_checkbox_off_32);
@@ -977,6 +978,13 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   if (sb.showBattery) {
     batterySpot = BatterySpot{Rect{leftClusterX, batteryIcon.y, leftClusterWidth, batteryIcon.height}, false,
                               static_cast<uint8_t>(renderer.getOrientation()), true};
+  }
+
+  // After batterySpot, so tapping the label doesn't count as tapping the battery.
+  if (showStatusBarTextLane && savedWifiUnreachable()) {
+    const int gap = leftClusterWidth > 0 ? 10 : 0;
+    renderer.drawText(SMALL_FONT_ID, leftClusterX + leftClusterWidth + gap, textY, tr(STR_NO_WIFI));
+    leftClusterWidth += gap + renderer.getTextWidth(SMALL_FONT_ID, tr(STR_NO_WIFI));
   }
 
   // Draw Title

@@ -575,6 +575,7 @@ void setup() {
 #endif
 
   HalSystem::begin();
+  clearUnreachableOnConnect();
   // checkPanic() clears the watchdog capture marker after a successful SD
   // dump, so retain the boot classification for the later activity route.
   const bool rebootedFromPanic = HalSystem::isRebootFromPanic();

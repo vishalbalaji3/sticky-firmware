@@ -32,6 +32,7 @@ struct Model {
   bool hasBook = false;
   bool charging = false;
   bool showPercent = true;
+  bool noWifi = false;  // the last sync couldn't reach Wi-Fi
   bool unicode = false;
   bool canPrevious = false, canNext = false;
 };

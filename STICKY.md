@@ -69,7 +69,7 @@ Keep these exceptions in these files. Other new screens still use FreeInkUI.
   Pending transcripts are checked up to four more times, five seconds apart. Wi-Fi turns off
   when sync finishes, when a note opens, and when Notes closes. Sync waits for an active
   recording to stop. Offline notes stay readable.
-- There is no Sync Notes screen. **Japanese** syncs ratings, cards and lock-screen data on open, the same way. Library opens the OPDS catalog; a book already on the card opens instead of downloading again.
+- There is no Sync Notes screen. **Japanese** syncs ratings, cards and lock-screen data on open, the same way. Library opens the OPDS catalog; a book already on the card opens instead of downloading again, and a book tapped while offline downloads once Wi-Fi joins.
 - Auto-sleep in a book keeps the current page and adds only a moon beside its existing battery. Anywhere else it
   shows the lock screen. Notes and Japanese syncs refresh `/.sticky/home.json` (and `/sleep.bmp` when the PWA applied
   a new wallpaper); locking refreshes it only if Wi-Fi is already connected, never joining a network itself.
@@ -77,7 +77,7 @@ Keep these exceptions in these files. Other new screens still use FreeInkUI.
 - On picture pages, taps keep the normal page-turn and menu zones. Hold a picture to open
   the viewer. Tap to zoom 1x → 2x → 3x → 1x around the tapped point, drag to pan, or use
   Up/Down to zoom. The X returns to the same page; the third button records on hold.
-- Reading sync tries saved networks in range, strongest first. With the custom server, it keeps a per-book sync revision and an unsent-change flag on the SD card.
+- Reading sync tries saved networks in range, strongest first. If opening a book can't join one, it says "No Wi-Fi. Progress not synced.", and "No Wi-Fi" shows in the reader status bar and on Home (in place of the date) until Wi-Fi next connects. With the custom server, it keeps a per-book sync revision and an unsent-change flag on the SD card.
   A new remote position is applied even when it moves backward. Local changes upload only against an
   unchanged server revision; edits still unsent on Sticky plus a changed remote revision show the existing Remote/Local
   choice instead of guessing. Opening a book always checks again (except the immediate return from

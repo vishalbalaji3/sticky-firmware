@@ -14,6 +14,11 @@ bool hasSavedWifi();
 bool joinSavedWifi(unsigned long timeoutMs);
 // The last joinSavedWifi() reached a network that wants its sign-in page.
 bool savedWifiNeedsSignin();
+// The last joinSavedWifi() failed and the radio isn't connected now. Survives deep sleep, so
+// Home and the reader can say a sync couldn't reach Wi-Fi until the next join succeeds.
+bool savedWifiUnreachable();
+// Call once at boot: any successful connection clears savedWifiUnreachable().
+void clearUnreachableOnConnect();
 // Already connected, or hasSavedWifi() and joinSavedWifi().
 bool connectSavedWifi(unsigned long timeoutMs);
 // Turns the radio fully off, to save battery. No-op when already off.

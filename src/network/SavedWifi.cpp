@@ -3,6 +3,7 @@
 #include <Logging.h>
 #include <TrustedTime.h>
 #include <WiFi.h>
+#include <esp_attr.h>
 
 #include <cstring>
 
@@ -53,8 +54,26 @@ bool needsSignin = false;
 
 bool savedWifiNeedsSignin() { return needsSignin; }
 
+namespace {
+constexpr uint32_t kUnreachableMagic = 0x4e4f5746u;  // "NOWF"
+// RTC_NOINIT survives deep sleep and silent reboots; power loss reads as reachable.
+RTC_NOINIT_ATTR uint32_t unreachableMagic;
+
+bool joined(const bool ok) {
+  unreachableMagic = ok ? 0 : kUnreachableMagic;
+  return ok;
+}
+}  // namespace
+
+void clearUnreachableOnConnect() {
+  // Every way of joining (picker, Live, Dev Mode) proves Wi-Fi works, not just joinSavedWifi().
+  WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t) { unreachableMagic = 0; }, ARDUINO_EVENT_WIFI_STA_GOT_IP);
+}
+
+bool savedWifiUnreachable() { return unreachableMagic == kUnreachableMagic && WiFi.status() != WL_CONNECTED; }
+
 bool joinSavedWifi(const unsigned long timeoutMs) {
-  if (WiFi.status() == WL_CONNECTED) return true;
+  if (WiFi.status() == WL_CONNECTED) return joined(true);
   needsSignin = false;
   const unsigned long start = millis();
   WiFi.mode(WIFI_STA);
@@ -80,11 +99,11 @@ bool joinSavedWifi(const unsigned long timeoutMs) {
         continue;
       }
       trustedtime::startSync();  // snap the clock floor while the network is up
-      return true;
+      return joined(true);
     }
   }
   if (needsSignin) WiFi.disconnect(false);  // don't leave a later caller reusing the portal link
-  return false;
+  return joined(false);
 }
 
 bool connectSavedWifi(const unsigned long timeoutMs) {
