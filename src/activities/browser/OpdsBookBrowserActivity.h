@@ -1,6 +1,7 @@
 #pragma once
 #include <OpdsParser.h>
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -66,5 +67,7 @@ class OpdsBookBrowserActivity final : public CatalogActivity {
   void navigateToEntry(const OpdsEntry& entry);
   void onBackButton() override;
   void downloadBook(const OpdsEntry& book);
+  // A book tapped while offline: downloaded once Wi-Fi joins, instead of only reloading the list.
+  std::optional<OpdsEntry> pendingDownload;
   void performSearch(const std::string& query) override;
 };

@@ -328,6 +328,7 @@ std::string OpdsBookBrowserActivity::cachePath(const std::string& url) const {
 }
 
 bool OpdsBookBrowserActivity::browseOffline() {
+  pendingDownload.reset();  // Wi-Fi was cancelled: startBrowse() must not retry the download
   if (!Storage.exists(cachePath(UrlUtils::buildUrl(server.url, currentPath)).c_str())) return false;
   startBrowse();
   return true;
@@ -364,6 +365,12 @@ void OpdsBookBrowserActivity::onBackButton() {
 }
 
 void OpdsBookBrowserActivity::startBrowse() {
+  if (pendingDownload) {
+    const OpdsEntry book = std::move(*pendingDownload);
+    pendingDownload.reset();
+    downloadBook(book);
+    return;
+  }
   cardFull = false;
   nav.reset();
   beginLoading();
@@ -390,6 +397,7 @@ void OpdsBookBrowserActivity::downloadBook(const OpdsEntry& book) {
   }
 #endif
   if (!wifiConnected()) {
+    pendingDownload = book;  // Wi-Fi's success path calls startBrowse(), which downloads it
     launchWifiSelection();
     return;
   }
